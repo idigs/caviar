@@ -19,11 +19,11 @@ jobs:
 
       - name: retrieve releases
         run: |
-          gh api repos/prefix-dev/pixi/releases --jq '.'
+          gh api repos/prefix-dev/pixi/releases --jq '.[].tag_name'
 
       - name: retrieve tags
         run: |
-          gh api repos/prefix-dev/pixi/tags --jq '.'
+          gh api repos/prefix-dev/pixi/tags --jq '.[].name'
 
 
       - name: Get latest upstream version
