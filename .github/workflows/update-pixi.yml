@@ -2,8 +2,8 @@ name: Check Upstream Pixi Release
 
 on:
   schedule:
-    - cron: '50 4 * * 7'   # Runs every Sunday at 04:50
-  workflow_dispatch:       # Allows manual runs
+    - cron: '50 4 * * SUN'   # Runs every Sunday at 04:50
+  workflow_dispatch:         # Allows manual runs
 
 permissions:
   contents: write
