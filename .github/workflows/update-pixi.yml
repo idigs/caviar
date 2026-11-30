@@ -17,10 +17,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: sandbox
+      - name: retrieve releases
         run: |
           gh api repos/prefix-dev/pixi/releases --jq '.'
+
+      - name: retrieve tags
+        run: |
           gh api repos/prefix-dev/pixi/tags --jq '.'
+
 
       - name: Get latest upstream version
         if: false  
