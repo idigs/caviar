@@ -28,7 +28,6 @@ jobs:
         run: |
           gh api repos/prefix-dev/pixi/tags --jq '.[].name'
 
-
       - name: Get latest upstream version
         id: upstream
         run: |
