@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           pixi
-Version:        0.84.2
+Version:        0.85.0
 Release:        1%{?dist}
 Summary:        Package management made easy
 
