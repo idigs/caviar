@@ -20,6 +20,7 @@ jobs:
       - name: retrieve releases
         run: |
           gh api repos/prefix-dev/pixi/releases --jq '.[].tag_name'
+          gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name'
 
       - name: retrieve tags
         run: |
