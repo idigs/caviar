@@ -17,10 +17,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: sandbox
+        run: |
+          gh api repos/prefix-dev/pixi/releases --jq '.'
+          gh api repos/prefix-dev/pixi/tags --jq '.'
+
       - name: Get latest upstream version
+        if: false  
         id: upstream
         run: |
-          gh api repos/prefix-dev/pixi/tags --jq '.[].name'  
+          gh api repos/prefix-dev/pixi/tags --jq '.[].name'
           LATEST_TAG=$(curl -s https://github.com/prefix-dev/pixi/releases | jq -r .tag_name)
           LATEST_VER=${LATEST_TAG#v}
           CURRENT_VER=$(grep -Po '(?<=^Version:\s{11}).*' pixi.spec | tr -d ' ')
