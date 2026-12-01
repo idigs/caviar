@@ -1,22 +1,7 @@
 # caviar
 
-RPM builds of [pixi](https://pixi.prefix.dev) that follow upstream
-releases automatically.
+A workflow to automatically trigger copr RPM builds for each new release of [pixi](https://pixi.prefix.dev) software.
 
-## Why this exists
-
-pixi is a fast, cross-platform package and environment manager built on
-the conda ecosystem. Upstream distributes it as a standalone binary, usually
-installed with a `curl | bash` script into your home directory. That works
-well on a personal machine. On Fedora, RHEL and similar systems, though,
-many people want software to come through the system package manager, so
-it can be installed with `dnf`, upgraded alongside everything else, and
-managed the same way on every machine.
-
-The difficulty is keeping up. pixi releases often, and a hand-maintained
-RPM soon falls behind. This project removes the manual step: a small amount
-of automation notices each new pixi release and gets a matching RPM built,
-with nobody needing to remember to do it.
 
 ## Installing
 
@@ -28,12 +13,7 @@ sudo dnf copr enable idigs/caviar
 sudo dnf install pixi
 ```
 
-From then on, new pixi releases arrive with your usual `sudo dnf upgrade`.
-
 ## How it works
-
-The flow runs end to end without anyone stepping in. Each stage hands off to
-the next:
 
 1. **Scheduled detection.** A GitHub Actions workflow in this repository
    (`.github/workflows/update-pixi.yml`) regularly checks
@@ -42,13 +22,10 @@ the next:
 2. **Spec bump.** When a new version appears, the workflow updates the
    `Version:` line in `pixi.spec`, then commits and pushes the change to
    `main`.
-3. **Webhook trigger.** That push fires this repository's GitHub webhook,
-   which notifies [COPR](https://copr.fedorainfracloud.org), Fedora's
+3. **Webhook trigger.** The above push operation triggers a webhook which notifies [COPR](https://copr.fedorainfracloud.org), Fedora's
    community build service (`copr-fe.aws.fedoraproject.org`).
-4. **RPM build.** Auto-rebuild is turned on for the `pixi` package in the
-   `idigs/caviar` COPR project. COPR clones this repository, downloads the
-   upstream release tarball named in the spec, and builds the updated RPM
-   for each of the project's configured Fedora and EPEL chroots.
+4. **RPM build.** COPR clones this repository, downloads the
+   upstream release tarball named in the spec, and builds a new, updated RPM
 
 ```mermaid
 flowchart LR
@@ -57,16 +34,10 @@ flowchart LR
     C --> D[Updated RPMs for<br/>Fedora and EPEL]
 ```
 
-As a result, every pixi release gets a matching RPM within a reasonable
-timeframe, and the history of this repository shows exactly when each
-version was picked up.
-
 ## The spec file
 
-`pixi.spec` doesn't compile pixi. It repackages the official prebuilt,
-statically linked x86_64 binary from the pixi release page
-(`pixi-x86_64-unknown-linux-musl.tar.gz`) and installs it as
-`/usr/bin/pixi`. This keeps the package simple and close to what upstream
+`pixi.spec` doesn't compile pixi. It just repackages the official prebuilt, statically linked x86_64 binary
+(`pixi-x86_64-unknown-linux-musl.tar.gz`) and installs it as `/usr/bin/pixi`. This keeps the package simple and close to what upstream
 ships:
 
 - **The binary is upstream's own build**, so the RPM behaves the same as a
