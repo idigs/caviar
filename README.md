@@ -28,7 +28,11 @@ sudo dnf install pixi
 4. **RPM build.** COPR clones this repository, downloads the upstream
    release tarball named in the spec, and builds a new, updated RPM.
 
+<br>
+
 ![Pipeline: a new pixi release is found by a scheduled check, pixi.spec is bumped and pushed to main, a GitHub webhook starts a COPR auto-rebuild in idigs/caviar, and COPR builds updated RPMs for Fedora and EPEL](images/pipeline.svg)
+
+<br>
 
 ## The spec file
 
