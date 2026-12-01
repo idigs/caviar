@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 26 1060 68" width="1060" height="68" role="img" aria-labelledby="title desc">
+  <title id="title">caviar build pipeline</title>
+  <desc id="desc">A new pixi release is found by a scheduled check, pixi.spec is bumped and pushed to main, a GitHub webhook starts a COPR auto-rebuild in idigs/caviar, and COPR produces updated RPMs for Fedora and EPEL.</desc>
+  <style>
+    .box   { fill: #f6f8fa; stroke: #8c959f; stroke-width: 1.5; }
+    .main  { fill: #1f2328; font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .sub   { fill: #59636e; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .edge  { fill: #59636e; font: italic 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .arrow { stroke: #8c959f; stroke-width: 1.5; fill: none; }
+    .head  { fill: #8c959f; }
+    @media (prefers-color-scheme: dark) {
+      .box   { fill: #151b23; stroke: #656c76; }
+      .main  { fill: #f0f6fc; }
+      .sub, .edge { fill: #9198a1; }
+      .arrow { stroke: #656c76; }
+      .head  { fill: #656c76; }
+    }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <g text-anchor="middle">
+    <rect class="box" x="10"  y="30" width="170" height="60" rx="8"/>
+    <text class="main" x="95"  y="56">New pixi release</text>
+    <text class="sub"  x="95"  y="76">prefix-dev/pixi</text>
+
+    <rect class="box" x="300" y="30" width="170" height="60" rx="8"/>
+    <text class="main" x="385" y="56">pixi.spec bumped</text>
+    <text class="sub"  x="385" y="76">pushed to main</text>
+
+    <rect class="box" x="590" y="30" width="170" height="60" rx="8"/>
+    <text class="main" x="675" y="56">COPR auto-rebuild</text>
+    <text class="sub"  x="675" y="76">idigs/caviar</text>
+
+    <rect class="box" x="880" y="30" width="170" height="60" rx="8"/>
+    <text class="main" x="965" y="56">Updated RPMs</text>
+    <text class="sub"  x="965" y="76">Fedora and EPEL</text>
+
+    <line class="arrow" x1="182" y1="60" x2="297" y2="60" marker-end="url(#arrowhead)"/>
+    <text class="edge" x="240" y="50">scheduled check</text>
+
+    <line class="arrow" x1="472" y1="60" x2="587" y2="60" marker-end="url(#arrowhead)"/>
+    <text class="edge" x="530" y="50">GitHub webhook</text>
+
+    <line class="arrow" x1="762" y1="60" x2="877" y2="60" marker-end="url(#arrowhead)"/>
+    <text class="edge" x="820" y="50">builds</text>
+  </g>
+</svg>
