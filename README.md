@@ -18,26 +18,43 @@ RPM soon falls behind. This project removes the manual step: a small amount
 of automation notices each new pixi release and gets a matching RPM built,
 with nobody needing to remember to do it.
 
+## Installing
+
+The RPMs are published in the [`idigs/caviar`](https://copr.fedorainfracloud.org/coprs/idigs/caviar/)
+COPR repository. On Fedora, or on an EPEL-enabled RHEL-compatible system:
+
+```bash
+sudo dnf copr enable idigs/caviar
+sudo dnf install pixi
+```
+
+From then on, new pixi releases arrive with your usual `sudo dnf upgrade`.
+
 ## How it works
 
-The project has three parts, and each one hands off to the next:
+The flow runs end to end without anyone stepping in. Each stage hands off to
+the next:
 
-1. **A spec file** (`pixi.spec`) describes how to turn a pixi release into
-   an RPM. Its `Version:` line is the only thing that changes from one
-   release to the next.
-2. **A CI workflow** (`.github/workflows/update-pixi.yml`) regularly checks
-   whether a new pixi version has been released at
-   [prefix-dev/pixi](https://github.com/prefix-dev/pixi/releases). When it
-   finds one, it updates the spec file and pushes the change to this
-   repository.
-3. **A webhook** on this repository fires on that push and tells
-   [COPR](https://copr.fedorainfracloud.org), Fedora's community build
-   service, to start a new RPM build from the updated spec.
+1. **Scheduled detection.** A GitHub Actions workflow in this repository
+   (`.github/workflows/update-pixi.yml`) regularly checks
+   [prefix-dev/pixi](https://github.com/prefix-dev/pixi/releases) for a new
+   release.
+2. **Spec bump.** When a new version appears, the workflow updates the
+   `Version:` line in `pixi.spec`, then commits and pushes the change to
+   `main`.
+3. **Webhook trigger.** That push fires this repository's GitHub webhook,
+   which notifies [COPR](https://copr.fedorainfracloud.org), Fedora's
+   community build service (`copr-fe.aws.fedoraproject.org`).
+4. **RPM build.** Auto-rebuild is turned on for the `pixi` package in the
+   `idigs/caviar` COPR project. COPR clones this repository, downloads the
+   upstream release tarball named in the spec, and builds the updated RPM
+   for each of the project's configured Fedora and EPEL chroots.
 
 ```mermaid
 flowchart LR
-    A[New pixi release<br/>prefix-dev/pixi] -->|detected by CI workflow| B[pixi.spec updated<br/>in idigs/caviar]
-    B -->|webhook| C[COPR builds<br/>new RPM]
+    A[New pixi release<br/>prefix-dev/pixi] -->|scheduled check| B[pixi.spec bumped<br/>and pushed to main]
+    B -->|GitHub webhook| C[COPR auto-rebuild<br/>idigs/caviar]
+    C --> D[Updated RPMs for<br/>Fedora and EPEL]
 ```
 
 As a result, every pixi release gets a matching RPM within a reasonable
@@ -76,3 +93,15 @@ Each run:
 If nothing has changed upstream, the run does nothing. When there is a new
 version, the push triggers the webhook and COPR builds the RPM, so the
 whole process runs without anyone stepping in.
+
+### Keeping the schedule alive
+
+GitHub automatically disables scheduled workflows in a public repository
+after **60 days without repository activity**. In practice this rarely
+matters here: pixi usually releases every one to three weeks, and each
+release produces a version-bump commit that resets the 60-day clock.
+
+If upstream goes quiet for more than two months, though, the weekly check
+will stop running. To start it again, open the **Actions** tab, select
+**Check Upstream Pixi Release**, and click **Enable workflow**. A manual
+run from the same page is a good way to catch up on anything missed.
