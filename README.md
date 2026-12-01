@@ -1,7 +1,7 @@
 # caviar
 
-A workflow to automatically trigger copr RPM builds for each new release of [pixi](https://pixi.prefix.dev) software.
-
+A workflow to automatically trigger COPR RPM builds for each new release of
+[pixi](https://pixi.prefix.dev) software.
 
 ## Installing
 
@@ -22,10 +22,11 @@ sudo dnf install pixi
 2. **Spec bump.** When a new version appears, the workflow updates the
    `Version:` line in `pixi.spec`, then commits and pushes the change to
    `main`.
-3. **Webhook trigger.** The above push operation triggers a webhook which notifies [COPR](https://copr.fedorainfracloud.org), Fedora's
-   community build service (`copr-fe.aws.fedoraproject.org`).
-4. **RPM build.** COPR clones this repository, downloads the
-   upstream release tarball named in the spec, and builds a new, updated RPM
+3. **Webhook trigger.** The above push operation triggers a webhook which
+   notifies [COPR](https://copr.fedorainfracloud.org), Fedora's community
+   build service (`copr-fe.aws.fedoraproject.org`).
+4. **RPM build.** COPR clones this repository, downloads the upstream
+   release tarball named in the spec, and builds a new, updated RPM.
 
 ```mermaid
 flowchart LR
@@ -36,9 +37,10 @@ flowchart LR
 
 ## The spec file
 
-`pixi.spec` doesn't compile pixi. It just repackages the official prebuilt, statically linked x86_64 binary
-(`pixi-x86_64-unknown-linux-musl.tar.gz`) and installs it as `/usr/bin/pixi`. This keeps the package simple and close to what upstream
-ships:
+`pixi.spec` doesn't compile pixi. It just repackages the official prebuilt,
+statically linked x86_64 binary (`pixi-x86_64-unknown-linux-musl.tar.gz`)
+and installs it as `/usr/bin/pixi`. This keeps the package simple and close
+to what upstream ships:
 
 - **The binary is upstream's own build**, so the RPM behaves the same as a
   pixi installed any other way.
