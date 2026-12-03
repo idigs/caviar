@@ -1,7 +1,6 @@
 # caviar
 
-A workflow to automatically trigger COPR RPM builds for each new release of
-[pixi](https://pixi.prefix.dev) software.
+A workflow to automatically repack [pixi](https://pixi.prefix.dev) binary releases using Fedora COPR.
 
 ## Installing
 
