@@ -1,5 +1,9 @@
 %global debug_package %{nil}
 
+# Fedora and EPEL define these; plain EL builds (no epel-rpm-macros) may not.
+%{!?bash_completions_dir:%global bash_completions_dir %{_datadir}/bash-completion/completions}
+%{!?zsh_completions_dir:%global zsh_completions_dir %{_datadir}/zsh/site-functions}
+
 Name:           pixi
 Version:        0.85.0
 Release:        1%{?dist}
@@ -22,18 +26,59 @@ environments per project from a single pixi.toml or pyproject.toml manifest.
 This package installs the prebuilt, statically linked upstream binary for
 x86_64.
 
+%package bash-completion
+Summary:        Bash completion for %{name}
+BuildArch:      noarch
+Requires:       %{name} = %{version}-%{release}
+Supplements:    (%{name} and bash-completion)
+
+%description bash-completion
+Bash command-line completion for %{name}.
+
+%package zsh-completion
+Summary:        Zsh completion for %{name}
+BuildArch:      noarch
+Requires:       %{name} = %{version}-%{release}
+Supplements:    (%{name} and zsh)
+
+%description zsh-completion
+Zsh command-line completion for %{name}.
+
 %prep
 # The tarball has no leading directory, so create one and unpack into it.
 %autosetup -c -n %{name}-%{version}
 
 %build
-# Nothing to build: prebuilt binary.
+# Nothing to compile: prebuilt binary. Generate the completion scripts from
+# the binary itself so they always match this version's commands and flags.
+mkdir -p completions .home
+for shell in bash zsh; do
+    HOME="$PWD/.home" ./pixi completion --shell "$shell" > "completions/pixi.$shell"
+done
 
 %install
 install -Dm0755 pixi %{buildroot}%{_bindir}/pixi
+install -Dpm 0644 completions/pixi.bash %{buildroot}%{bash_completions_dir}/pixi
+install -Dpm 0644 completions/pixi.zsh  %{buildroot}%{zsh_completions_dir}/_pixi
 
 %check
 %{buildroot}%{_bindir}/pixi --version
+# Fail the build if upstream ever drops or breaks a generator.
+for f in completions/pixi.*; do
+    test -s "$f" || { echo "empty completion script: $f" >&2; exit 1; }
+done
 
 %files
 %{_bindir}/pixi
+
+%files bash-completion
+%{bash_completions_dir}/pixi
+
+%files zsh-completion
+# Fedora's and EL10's filesystem package owns the zsh directories; older EL9
+# filesystem builds may not, so co-own them there (harmless if owned).
+%if 0%{?rhel} && 0%{?rhel} < 10
+%dir %{_datadir}/zsh
+%dir %{zsh_completions_dir}
+%endif
+%{zsh_completions_dir}/_pixi
