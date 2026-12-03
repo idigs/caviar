@@ -45,7 +45,7 @@ jobs:
           sed -i "s/^Release:.*/Release:        1%{?dist}/"  pixi.spec
           
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@://github.com"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add pixi.spec
           git commit -m "Update pixi to ${NEW_VER}"
           git push
