@@ -17,18 +17,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: retrieve releases
-        if: false
-        run: |
-          gh api repos/prefix-dev/pixi/releases --jq '.[].tag_name'
-          gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name'
-
-      - name: retrieve tags
-        if: false
-        run: |
-          gh api repos/prefix-dev/pixi/tags --jq '.[].name'
-
-      - name: Get latest upstream version
+      - name: Retrieve latest upstream version
         id: upstream
         run: |
           LATEST_TAG=$(gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name')
@@ -49,3 +38,9 @@ jobs:
           git add pixi.spec
           git commit -m "Update pixi to ${NEW_VER}"
           git push
+
+      - name: trigger copr build
+        id: copr_webhook  
+        if: true
+        run: |
+          echo "invoke the copr build"
