@@ -15,7 +15,7 @@ sudo dnf install pixi
 ## How it works
 
 1. **Scheduled detection.** A GitHub Actions workflow in this repository
-   (`.github/workflows/update-pixi.yml`) regularly checks
+   (`.github/workflows/upstream.yml`) regularly checks
    [prefix-dev/pixi](https://github.com/prefix-dev/pixi/releases) for a new
    release.
 2. **Spec bump.** When a new version appears, the workflow updates the
@@ -50,9 +50,9 @@ to what upstream ships:
 The trade-off is that the package is x86_64 only, since that is the build
 the spec downloads.
 
-## The CI workflow
+## The CI workflows
 
-`update-pixi.yml` runs every Sunday at 04:50 UTC. If you want a new release
+`upstream.yml` runs every Sunday at 04:50 UTC. If you want a new release
 picked up straight away, you can also start it by hand from the Actions tab.
 Each run:
 
@@ -76,3 +76,14 @@ If upstream goes quiet for more than two months, though, the weekly check
 will stop running. To start it again, open the **Actions** tab, select
 **Check Upstream Pixi Release**, and click **Enable workflow**. A manual
 run from the same page is a good way to catch up on anything missed.
+
+### Packaging changes
+
+When `pixi.spec` changes but the pixi version doesn't, the RPM needs a
+higher `Release:` (for example, `0.86.0-1` becomes `0.86.0-2`). Otherwise
+dnf treats the rebuilt package as the one already installed. On any pull
+request that touches `pixi.spec`, `bump-repack.yml` compares the spec with
+`main`. If `Version:` is unchanged and `Release:` hasn't been raised, it
+bumps `Release:` and pushes the commit to the PR branch, so the change is
+built once, with the right number. `upstream.yml` resets `Release:` to 1
+whenever it picks up a new pixi version.

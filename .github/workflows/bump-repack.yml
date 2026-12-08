@@ -1,10 +1,10 @@
 name: Bump RPM Repack Release
 
 #
-# This handles the case where the upstream version of pixi hasn't changed, 
+# This handles the case where the upstream version of pixi hasn't changed,
 # but changes made to how it's packaged should be versioned separately.
-# (i.e. 0.85.0-1 -> 0.85.0-2) This workflow bumps that trailing release number
-# Once a new upstream version is detected in upstream.yml, The RPM release is
+# (i.e. 0.85.0-1 -> 0.85.0-2). This workflow bumps that trailing release number.
+# Once a new upstream version is detected in upstream.yml, the RPM release is
 # reset back to -1.
 #
 
@@ -12,13 +12,12 @@ on:
   pull_request:
     paths:
       - pixi.spec
-  workflow_dispatch:         # Allows manual runs
 
 permissions:
   contents: write
 
 concurrency:
-  group: bump-release-${{ github.event.pull_request.number }}
+  group: bump-repack-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
