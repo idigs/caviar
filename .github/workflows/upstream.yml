@@ -1,0 +1,51 @@
+name: Check Upstream Pixi Release
+
+on:
+  schedule:
+    - cron: '50 4 * * SUN'   # Runs every Sunday at 04:50
+  workflow_dispatch:         # Allows manual runs
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: retrieve releases
+        if: false
+        run: |
+          gh api repos/prefix-dev/pixi/releases --jq '.[].tag_name'
+          gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name'
+
+      - name: retrieve tags
+        if: false
+        run: |
+          gh api repos/prefix-dev/pixi/tags --jq '.[].name'
+
+      - name: Get latest upstream version
+        id: upstream
+        run: |
+          LATEST_TAG=$(gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name')
+          LATEST_VER=${LATEST_TAG#v}
+          CURRENT_VER=$(grep -Po '(?<=^Version:).*' pixi.spec | tr -d ' ')
+          echo "latest=$LATEST_VER" >> $GITHUB_OUTPUT
+          echo "current=$CURRENT_VER" >> $GITHUB_OUTPUT
+
+      - name: Update spec file and push
+        if: steps.upstream.outputs.latest != '' && steps.upstream.outputs.latest != steps.upstream.outputs.current
+        run: |
+          NEW_VER="${{ steps.upstream.outputs.latest }}"
+          sed -i "s/^Version:.*/Version:        ${NEW_VER}/" pixi.spec
+          sed -i "s/^Release:.*/Release:        1%{?dist}/"  pixi.spec
+          
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add pixi.spec
+          git commit -m "Update pixi to ${NEW_VER}"
+          git push
