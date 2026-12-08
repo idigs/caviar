@@ -87,3 +87,9 @@ request that touches `pixi.spec`, `bump-repack.yml` compares the spec with
 bumps `Release:` and pushes the commit to the PR branch, so the change is
 built once, with the right number. `upstream.yml` resets `Release:` to 1
 whenever it picks up a new pixi version.
+
+You can also run `bump-repack.yml` by hand. Open the **Actions** tab, select
+**Bump RPM Repack Release**, and use **Run workflow**. It raises `Release:` by
+one on the branch you pick and pushes the change. Run on `main`, this
+rebuilds the current pixi version in COPR under a new release number, for
+example after a change in the build chroots.
