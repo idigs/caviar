@@ -7,52 +7,71 @@ name: Bump RPM Repack Release
 # Once a new upstream version is detected in upstream.yml, the RPM release is
 # reset back to -1.
 #
+# On a pull request, it bumps Release: only if the PR changed pixi.spec without
+# changing Version: or raising Release: itself.
+#
+# Run manually from the Actions tab, it always bumps Release: by one on the
+# branch you pick and pushes the change. Run on main, this rebuilds the
+# current pixi version in COPR under a new release number.
+#
 
 on:
   pull_request:
     paths:
       - pixi.spec
+  workflow_dispatch:         # Allows manual runs
 
 permissions:
   contents: write
 
 concurrency:
-  group: bump-repack-${{ github.event.pull_request.number }}
+  group: bump-repack-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   bump:
     runs-on: ubuntu-latest
+    env:
+      # PR runs work on the PR's branch; manual runs on the branch picked in
+      # the "Run workflow" menu.
+      TARGET_REF: ${{ github.head_ref || github.ref_name }}
     steps:
-      - name: Checkout PR branch
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.head_ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ env.TARGET_REF }}
           fetch-depth: 0
 
-      - name: Bump Release if Version is unchanged
+      - name: Work out the new Release
+        id: plan
         env:
+          EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-          HEAD_REF: ${{ github.head_ref }}
-          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
+          ver() { grep -Po '^Version:\s*\K\S+'; }
+          rel() { grep -Po '^Release:\s*\K\d+'; }
+          cur_ver=$(ver < pixi.spec); cur_rel=$(rel < pixi.spec)
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "Manual run on ${TARGET_REF}: ${cur_ver}-${cur_rel}"
+            echo "new_rel=$((cur_rel + 1))" >> "$GITHUB_OUTPUT"
+            echo "reason=manual rebuild" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           git fetch -q origin "$BASE_REF" 2>/dev/null ||
             git fetch -q "https://github.com/${GITHUB_REPOSITORY}.git" "$BASE_REF"
           base_spec=$(git show FETCH_HEAD:pixi.spec)
-
-          ver() { grep -Po '^Version:\s*\K\S+'; }
-          rel() { grep -Po '^Release:\s*\K\d+'; }
-
           base_ver=$(ver <<<"$base_spec"); base_rel=$(rel <<<"$base_spec")
-          pr_ver=$(ver < pixi.spec);       pr_rel=$(rel < pixi.spec)
-          echo "base: ${base_ver}-${base_rel}   PR: ${pr_ver}-${pr_rel}"
+          echo "base: ${base_ver}-${base_rel}   PR: ${cur_ver}-${cur_rel}"
 
-          if [ "$pr_ver" != "$base_ver" ]; then
+          if [ "$cur_ver" != "$base_ver" ]; then
             echo "Version changed; Release: should start again at 1. Nothing to bump."
             exit 0
           fi
-          if [ "$pr_rel" -gt "$base_rel" ]; then
+          if [ "$cur_rel" -gt "$base_rel" ]; then
             echo "Release: is already higher than on ${BASE_REF}. Nothing to bump."
             exit 0
           fi
@@ -62,10 +81,18 @@ jobs:
             echo "::error file=pixi.spec::Packaging changed without a Release: bump. Set Release: to ${new_rel}%{?dist}."
             exit 1
           fi
+          echo "new_rel=${new_rel}" >> "$GITHUB_OUTPUT"
+          echo "reason=packaging change" >> "$GITHUB_OUTPUT"
 
-          sed -i -E "s/^(Release:\s*)[0-9]+/\1${new_rel}/" pixi.spec
+      - name: Bump Release and push
+        if: steps.plan.outputs.new_rel != ''
+        env:
+          NEW_REL: ${{ steps.plan.outputs.new_rel }}
+          REASON: ${{ steps.plan.outputs.reason }}
+        run: |
+          sed -i -E "s/^(Release:\s*)[0-9]+/\1${NEW_REL}/" pixi.spec
           git config user.name  "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git commit -q -am "Bump Release to ${new_rel} for packaging change"
-          git push origin "HEAD:${HEAD_REF}"
-          echo "::notice file=pixi.spec::Bumped Release: to ${new_rel} (${pr_ver}-${new_rel})."
+          git commit -q -am "Bump Release to ${NEW_REL} for ${REASON}"
+          git push origin "HEAD:${TARGET_REF}"
+          echo "::notice file=pixi.spec::Bumped Release: to ${NEW_REL} ($(grep -Po '^Version:\s*\K\S+' pixi.spec)-${NEW_REL})."
