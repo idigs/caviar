@@ -1,4 +1,4 @@
-name: Bump RPM Repack Release Tail
+name: Bump RPM Repack Release Number
 
 #
 # This handles the case where the upstream version of pixi hasn't changed,
