@@ -10,7 +10,7 @@ name: Bump RPM Repack Release Number
 # On a pull request, it bumps Release: only if the PR changed pixi.spec without
 # changing Version: or raising Release: itself.
 #
-# Run manually from the Actions tab, it always bumps Release "Tail": by one on the
+# Run manually from the Actions tab, it always bumps Release Number by one on the
 # branch you pick and pushes the change. Run on main, this rebuilds the
 # current pixi version in COPR under a new release number.
 #
