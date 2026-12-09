@@ -22,25 +22,43 @@ jobs:
         run: |
           LATEST_TAG=$(gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name')
           LATEST_VER=${LATEST_TAG#v}
-          CURRENT_VER=$(grep -Po '(?<=^Version:).*' pixi.spec | tr -d ' ')
           echo "latest=$LATEST_VER" >> $GITHUB_OUTPUT
-          echo "current=$CURRENT_VER" >> $GITHUB_OUTPUT
+
+      - name: Retrieve current Package RPM Release Number
+        id: repack
+        run: |
+          ver() { grep -Po '^Version:\s*\K\S+'; }
+          rel() { grep -Po '^Release:\s*\K\d+'; }
+
+          echo "version=$(ver < ./pixi.spec)"          >> "$GITHUB_OUTPUT"
+          echo "relnum_curr=$(rel < ./pixi.spec)"      >> "$GITHUB_OUTPUT"
+          echo "relnum_next=$((repack_rel_curr + 1))"  >> "$GITHUB_OUTPUT"
 
       - name: Update spec file and push
-        if: steps.upstream.outputs.latest != '' && steps.upstream.outputs.latest != steps.upstream.outputs.current
+        if: steps.upstream.outputs.latest != '' && steps.upstream.outputs.latest != steps.repack.outputs.version
         run: |
           NEW_VER="${{ steps.upstream.outputs.latest }}"
-          sed -i "s/^Version:.*/Version:        ${NEW_VER}/" pixi.spec
-          sed -i "s/^Release:.*/Release:        1%{?dist}/"  pixi.spec
-          
+          NEW_RELNUM="1"
+
+          sed -i "s/^Version:.*/Version:        ${NEW_VER}/"             ./pixi.spec
+          sed -i "s/^Release:.*/Release:        ${NEW_RELNUM}%{?dist}/"  ./pixi.spec
+
           git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pixi.spec
           git commit -m "Update pixi to ${NEW_VER}"
           git push
+          echo "::notice file=pixi.spec::Updated Version: to ${NEW_VER}-${NEW_RELNUM}."
 
-      - name: trigger copr build
-        id: copr_webhook  
-        if: true
+
+      - name: Trigger copr build
+        # by creating and pushing a new tag
         run: |
-          echo "invoke the copr build"
+          NEW_VER="${{ steps.upstream.outputs.latest }}"
+          NEW_RELNUM="1"
+          TAG="${NEW_VER}-${NEW_RELNUM}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"

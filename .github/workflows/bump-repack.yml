@@ -16,10 +16,7 @@ name: Bump RPM Repack Release Tail
 #
 
 on:
-  pull_request:
-    paths:
-      - pixi.spec
-  workflow_dispatch:         # Allows manual runs
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -31,31 +28,52 @@ concurrency:
 jobs:
   bump:
     runs-on: ubuntu-latest
-    env:
-      # PR runs work on the PR's branch; manual runs on the branch picked in
-      # the "Run workflow" menu.
-      TARGET_REF: ${{ github.head_ref || github.ref_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Grab the current RPM release
-        id: analyze
+      - name: Retrieve latest upstream version
+        id: upstream
+        run: |
+          LATEST_TAG=$(gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name')
+          LATEST_VER=${LATEST_TAG#v}
+          echo "latest=$LATEST_VER" >> $GITHUB_OUTPUT
+
+      - name: Retrieve current Package RPM Release Number
+        id: repack
         run: |
           ver() { grep -Po '^Version:\s*\K\S+'; }
           rel() { grep -Po '^Release:\s*\K\d+'; }
-          cur_ver=$(ver < pixi.spec); cur_reltail=$(rel < pixi.spec)
 
-          new_reltail=$((cur_reltail + 1))
-          echo "new_reltail=${new_reltail}" >> "$GITHUB_OUTPUT"
+          echo "version=$(ver < ./pixi.spec)"          >> "$GITHUB_OUTPUT"
+          echo "relnum_curr=$(rel < ./pixi.spec)"      >> "$GITHUB_OUTPUT"
+          echo "relnum_next=$((repack_rel_curr + 1))"  >> "$GITHUB_OUTPUT"
 
-      - name: Bump Release and push
-        env:
-          NEW_RELTAIL: ${{ steps.analyze.outputs.new_reltail }}
+      - name: Bump Package RPM Release Number
         run: |
-          sed -i -E "s/^(Release:\s*)[0-9]+/\1${NEW_RELTAIL}/" pixi.spec
+          NEW_VER="${{ steps.upstream.outputs.latest }}"
+          NEW_RELNUM="${{ steps.repack.outputs.relnum_next }}"
+          TAG="${NEW_VER}-${NEW_RELNUM}"
+
+          sed -i "s/^Version:.*/Version:        ${NEW_VER}/"             ./pixi.spec
+          sed -i "s/^Release:.*/Release:        ${NEW_RELNUM}%{?dist}/"  ./pixi.spec
+
           git config user.name  "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git commit -q -am "Bump Release to ${NEW_RELTAIL} for ${REASON}"
-          git push origin "HEAD:${TARGET_REF}"
-          echo "::notice file=pixi.spec::Bumped Release: to ${NEW_RELTAIL} ($(grep -Po '^Version:\s*\K\S+' pixi.spec)-${NEW_RELTAIL})."
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pixi.spec
+          git commit -m "Bump Release to ${TAG}
+          git push
+          echo "::notice file=pixi.spec::Updated Version: to ${NEW_VER}-${NEW_RELNUM}."
+
+
+      - name: Trigger copr build
+        # by creating and pushing a new tag
+        run: |
+          NEW_VER="${{ steps.upstream.outputs.latest }}"
+          NEW_RELNUM="${{ steps.repack.outputs.relnum_next }}"
+          TAG="${NEW_VER}-${NEW_RELNUM}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
