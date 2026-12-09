@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  bump:
+  bump-repack:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
