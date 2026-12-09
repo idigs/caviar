@@ -6,7 +6,7 @@
 
 Name:           pixi
 Version:        0.86.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Package management made easy
 
 License:        BSD-3-Clause
