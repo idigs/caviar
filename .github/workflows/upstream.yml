@@ -1,5 +1,12 @@
 name: Check Upstream Pixi Release
 
+#
+# Checks prefix-dev/pixi for a new release. When there is one, sets Version:
+# in pixi.spec to it, resets Release: to 1, pushes the commit, and pushes a
+# <version>-1 tag. The tag is what starts the COPR build: the repository
+# webhook only fires on branch or tag creation.
+#
+
 on:
   schedule:
     - cron: '50 4 * * SUN'   # Runs every Sunday at 04:50
@@ -22,43 +29,36 @@ jobs:
         run: |
           LATEST_TAG=$(gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name')
           LATEST_VER=${LATEST_TAG#v}
-          echo "latest=$LATEST_VER" >> $GITHUB_OUTPUT
+          echo "latest=$LATEST_VER" >> "$GITHUB_OUTPUT"
 
-      - name: Retrieve current Package RPM Release Number
+      - name: Retrieve current packaged version
         id: repack
         run: |
-          ver() { grep -Po '^Version:\s*\K\S+'; }
-          rel() { grep -Po '^Release:\s*\K\d+'; }
-
-          echo "version=$(ver < ./pixi.spec)"          >> "$GITHUB_OUTPUT"
-          echo "relnum_curr=$(rel < ./pixi.spec)"      >> "$GITHUB_OUTPUT"
-          echo "relnum_next=$((repack_rel_curr + 1))"  >> "$GITHUB_OUTPUT"
+          echo "version=$(grep -Po '^Version:\s*\K\S+' ./pixi.spec)" >> "$GITHUB_OUTPUT"
 
       - name: Update spec file and push
+        id: update
         if: steps.upstream.outputs.latest != '' && steps.upstream.outputs.latest != steps.repack.outputs.version
+        env:
+          NEW_VER: ${{ steps.upstream.outputs.latest }}
         run: |
-          NEW_VER="${{ steps.upstream.outputs.latest }}"
-          NEW_RELNUM="1"
+          sed -i "s/^Version:.*/Version:        ${NEW_VER}/"  ./pixi.spec
+          sed -i "s/^Release:.*/Release:        1%{?dist}/"   ./pixi.spec
 
-          sed -i "s/^Version:.*/Version:        ${NEW_VER}/"             ./pixi.spec
-          sed -i "s/^Release:.*/Release:        ${NEW_RELNUM}%{?dist}/"  ./pixi.spec
-
-          git config user.name "github-actions[bot]"
+          git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pixi.spec
           git commit -m "Update pixi to ${NEW_VER}"
-          git push
-          echo "::notice file=pixi.spec::Updated Version: to ${NEW_VER}-${NEW_RELNUM}."
-
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "tag=${NEW_VER}-1" >> "$GITHUB_OUTPUT"
 
       - name: Trigger copr build
-        # by creating and pushing a new tag
+        # Only after the step above has pushed a new version. Pushing the
+        # tag fires the webhook that starts the COPR build.
+        if: steps.update.outcome == 'success'
+        env:
+          TAG: ${{ steps.update.outputs.tag }}
         run: |
-          NEW_VER="${{ steps.upstream.outputs.latest }}"
-          NEW_RELNUM="1"
-          TAG="${NEW_VER}-${NEW_RELNUM}"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
+          echo "::notice file=pixi.spec::Tagged ${TAG}; COPR will build it."

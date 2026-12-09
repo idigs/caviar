@@ -1,18 +1,14 @@
 name: Bump RPM Repack Release Number
 
 #
-# This handles the case where the upstream version of pixi hasn't changed,
-# but changes made to how it's packaged should be versioned separately.
-# (i.e. 0.85.0-1 -> 0.85.0-2). This workflow bumps that trailing release number.
-# Once a new upstream version is detected in upstream.yml, the RPM release is
-# reset back to -1.
+# For packaging changes that keep the same upstream pixi version. The RPM
+# needs a higher Release: for dnf to see it as an upgrade (i.e. 0.85.0-1 ->
+# 0.85.0-2). upstream.yml resets Release: to 1 for each new pixi version.
 #
-# On a pull request, it bumps Release: only if the PR changed pixi.spec without
-# changing Version: or raising Release: itself.
-#
-# Run manually from the Actions tab, it always bumps Release Number by one on the
-# branch you pick and pushes the change. Run on main, this rebuilds the
-# current pixi version in COPR under a new release number.
+# Run manually from the Actions tab. It raises Release: by one on the branch
+# you pick, pushes the commit, and pushes a <version>-<release> tag. The tag
+# is what starts the COPR build, so run it on main once your spec changes
+# are merged.
 #
 
 on:
@@ -22,8 +18,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: bump-repack-${{ github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: true
+  # Queue runs on the same branch rather than cancelling one mid-push.
+  group: bump-repack-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   bump:
@@ -32,48 +29,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Retrieve latest upstream version
-        id: upstream
-        run: |
-          LATEST_TAG=$(gh api repos/prefix-dev/pixi/releases/latest --jq '.tag_name')
-          LATEST_VER=${LATEST_TAG#v}
-          echo "latest=$LATEST_VER" >> $GITHUB_OUTPUT
-
       - name: Retrieve current Package RPM Release Number
         id: repack
         run: |
-          ver() { grep -Po '^Version:\s*\K\S+'; }
-          rel() { grep -Po '^Release:\s*\K\d+'; }
-
-          echo "version=$(ver < ./pixi.spec)"          >> "$GITHUB_OUTPUT"
-          echo "relnum_curr=$(rel < ./pixi.spec)"      >> "$GITHUB_OUTPUT"
-          echo "relnum_next=$((repack_rel_curr + 1))"  >> "$GITHUB_OUTPUT"
+          ver=$(grep -Po '^Version:\s*\K\S+' ./pixi.spec)
+          rel=$(grep -Po '^Release:\s*\K\d+' ./pixi.spec)
+          echo "tag=${ver}-$((rel + 1))" >> "$GITHUB_OUTPUT"
+          echo "relnum_next=$((rel + 1))" >> "$GITHUB_OUTPUT"
 
       - name: Bump Package RPM Release Number
+        env:
+          NEW_RELNUM: ${{ steps.repack.outputs.relnum_next }}
+          TAG: ${{ steps.repack.outputs.tag }}
         run: |
-          NEW_VER="${{ steps.upstream.outputs.latest }}"
-          NEW_RELNUM="${{ steps.repack.outputs.relnum_next }}"
-          TAG="${NEW_VER}-${NEW_RELNUM}"
-
-          sed -i "s/^Version:.*/Version:        ${NEW_VER}/"             ./pixi.spec
-          sed -i "s/^Release:.*/Release:        ${NEW_RELNUM}%{?dist}/"  ./pixi.spec
+          sed -i -E "s/^(Release:\s*)[0-9]+/\1${NEW_RELNUM}/" ./pixi.spec
 
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pixi.spec
-          git commit -m "Bump Release to ${TAG}
-          git push
-          echo "::notice file=pixi.spec::Updated Version: to ${NEW_VER}-${NEW_RELNUM}."
-
+          git commit -m "Bump Release to ${TAG}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Trigger copr build
-        # by creating and pushing a new tag
+        # Pushing the tag fires the webhook that starts the COPR build.
+        env:
+          TAG: ${{ steps.repack.outputs.tag }}
         run: |
-          NEW_VER="${{ steps.upstream.outputs.latest }}"
-          NEW_RELNUM="${{ steps.repack.outputs.relnum_next }}"
-          TAG="${NEW_VER}-${NEW_RELNUM}"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
+          echo "::notice file=pixi.spec::Tagged ${TAG}; COPR will build it."
