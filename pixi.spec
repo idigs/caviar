@@ -5,8 +5,8 @@
 %{!?zsh_completions_dir:%global zsh_completions_dir %{_datadir}/zsh/site-functions}
 
 Name:           pixi
-Version:        0.86.0
-Release:        5%{?dist}
+Version:        0.87.0
+Release:        1%{?dist}
 Summary:        Package management made easy
 
 License:        BSD-3-Clause
